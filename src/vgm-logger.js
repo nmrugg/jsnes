@@ -279,6 +279,7 @@ VGMLogger.prototype = {
     
     // Loop offset and samples
     if (this.loopOffset !== null) {
+      // Loop offset is relative to 0x1C and should account for data blocks
       var loopByteOffset = 0x100 + dataBlockSize + this.loopOffset;
       this.writeUint32(buffer, 0x1C, loopByteOffset - 0x1C);
       this.writeUint32(buffer, 0x20, this.totalSamples - this.loopSamples);
@@ -288,7 +289,8 @@ VGMLogger.prototype = {
     this.writeUint32(buffer, 0x24, 60);
     
     // VGM data offset (relative to 0x34)
-    var vgmDataOffset = 0x100 + dataBlockSize - 0x34;
+    // This should point to where VGM data starts (where data blocks are)
+    var vgmDataOffset = 0x100 - 0x34; // = 0xCC
     this.writeUint32(buffer, 0x34, vgmDataOffset);
     
     // NES APU clock

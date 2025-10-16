@@ -1,4 +1,5 @@
 var utils = require("./utils");
+var VGMLogger = require("./vgm-logger");
 
 var CPU_FREQ_NTSC = 1789772.5; //1789772.72727272d;
 // var CPU_FREQ_PAL = 1773447.4;
@@ -81,6 +82,8 @@ var PAPU = function (nes) {
   this.panning = [80, 170, 100, 150, 128];
   this.setPanning(this.panning);
 
+  // VGM Logger
+  this.vgmLogger = new VGMLogger(this);
   // Initialize lookup tables:
   this.initLengthLookup();
   this.initDmcFrequencyLookup();
@@ -169,6 +172,8 @@ PAPU.prototype = {
   },
 
   writeReg: function (address, value) {
+    // VGM logging
+    this.vgmLogger.logRegisterWrite(address, value);
     if (address >= 0x4000 && address < 0x4004) {
       // Square Wave 1 Control
       this.square1.writeReg(address, value);
@@ -257,6 +262,9 @@ PAPU.prototype = {
   // divided by 2 for those counters that are
   // clocked at cpu speed.
   clockFrameCounter: function (nCycles) {
+    // VGM logging - track cycles
+    this.vgmLogger.addCycles(nCycles);
+
     if (this.initCounter > 0) {
       if (this.initingHardware) {
         this.initCounter -= nCycles;
@@ -876,6 +884,10 @@ ChannelDM.prototype = {
   nextSample: function () {
     // Fetch byte:
     this.data = this.papu.nes.mmap.load(this.playAddress);
+    
+    // VGM logging - capture DMC sample data
+    this.papu.vgmLogger.logDmcRead(this.playAddress, this.data);
+    
     this.papu.nes.cpu.haltCycles(4);
 
     this.playLengthCounter--;

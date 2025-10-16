@@ -81,7 +81,7 @@ VGMLogger.prototype = {
   
   logDmcRead: function(address, value) {
     if (!this.recording) return;
-    console.log('DMC Read:', address.toString(16), '=', value.toString(16));
+    //console.log('DMC Read:', address.toString(16), '=', value.toString(16));
     if (address >= 0x8000 && address <= 0xFFFF) {
       var offset = address - 0x8000;
       this.dmcMemory[offset] = value;
@@ -310,6 +310,11 @@ VGMLogger.prototype = {
     
     filename = filename || 'recording.vgm';
     
+    if (typeof global !== "undefined" && Object.prototype.toString.call(global.process) === "[object process]") {
+      var fs = require('fs');
+      fs.writeFileSync(filename, Buffer.from(vgm));
+      console.log('VGM saved to', filename);
+    } else {
       var blob = new Blob([vgm], { type: 'application/octet-stream' });
       var url = URL.createObjectURL(blob);
       var a = document.createElement('a');
@@ -320,6 +325,7 @@ VGMLogger.prototype = {
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
       console.log('VGM download started:', filename);
+    }
   }
 };
 

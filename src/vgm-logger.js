@@ -81,13 +81,13 @@ VGMLogger.prototype = {
   
   logDmcRead: function(address, value) {
     if (!this.recording) return;
-    
+    var offset
     if (address >= 0xC000 && address <= 0xFFFF) {
-      var offset = address - 0xC000;
+      offset = address - 0xC000;
       this.dmcMemory[offset] = value;
       this.dmcMemoryUsed.add(offset);
     } else if (address >= 0x8000 && address <= 0xBFFF) {
-      var offset = address - 0x8000;
+      offset = address - 0x8000;
       this.dmcMemory[offset] = value;
       this.dmcMemoryUsed.add(offset);
     }
@@ -194,8 +194,9 @@ VGMLogger.prototype = {
     var regions = [];
     var start = usedAddresses[0];
     var end = usedAddresses[0];
+    var i;
     
-    for (var i = 1; i < usedAddresses.length; i++) {
+    for (i = 1; i < usedAddresses.length; i++) {
       if (usedAddresses[i] === end + 1) {
         end = usedAddresses[i];
       } else {
@@ -209,7 +210,7 @@ VGMLogger.prototype = {
     // Build data blocks
     var blocks = [];
     
-    for (var i = 0; i < regions.length; i++) {
+    for (i = 0; i < regions.length; i++) {
       var region = regions[i];
       var size = region.end - region.start + 1;
       var realAddress = region.start + 0xC000;

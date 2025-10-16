@@ -179,13 +179,17 @@ VGMLogger.prototype = {
   },
   
   buildDmcDataBlocks: function() {
-    console.log('DMC memory used:', this.dmcMemoryUsed.size, 'bytes');
     if (this.dmcMemoryUsed.size === 0) {
+      console.log('No DMC memory used');
       return new Uint8Array(0);
     }
     
-    // Sort used addresses
     var usedAddresses = Array.from(this.dmcMemoryUsed).sort(function(a, b) { return a - b; });
+    console.log('DMC memory used:', this.dmcMemoryUsed.size, 'bytes');
+    console.log('Address range:', 
+      '0x' + (usedAddresses[0] + 0x8000).toString(16).toUpperCase(), 
+      'to', 
+      '0x' + (usedAddresses[usedAddresses.length-1] + 0x8000).toString(16).toUpperCase());
     
     // Find contiguous regions
     var regions = [];
@@ -204,40 +208,50 @@ VGMLogger.prototype = {
     }
     regions.push({ start: start, end: end });
     
-    // Build data blocks using ROM dump format (0x80 range)
+    console.log('Found', regions.length, 'contiguous regions:');
+    for (i = 0; i < regions.length; i++) {
+      var r = regions[i];
+      console.log('  Region', i, ': 0x' + (r.start + 0x8000).toString(16).toUpperCase(), 
+        'to 0x' + (r.end + 0x8000).toString(16).toUpperCase(),
+        '(' + (r.end - r.start + 1), 'bytes)');
+    }
+    
+    // Build data blocks
     var blocks = [];
     
     for (i = 0; i < regions.length; i++) {
       var region = regions[i];
       var size = region.end - region.start + 1;
-      //var realAddress = region.start + 0x8000;
+      var realAddress = region.start + 0x8000;
       
-      // For NES APU, we can try using the generic ROM dump format
-      // Data block format: 0x67 0x66 tt ss ss ss ss (rom_size) (start_addr) (data)
-      var block = [];
-      block.push(0x67); // Data block command
-      block.push(0x66); // Compatibility command
+      console.log('Creating data block for address 0x' + realAddress.toString(16).toUpperCase());
       
-      // Try type 0x07 - NES APU DPCM data
-      block.push(0x07);
+      // Data block format: 0x67 0x66 tt ss ss ss ss (address) (data)
+      blocks.push(0x67); // Data block command
+      blocks.push(0x66); // Compatibility command
+      blocks.push(0xC2); // Type: NES APU RAM write
       
-      // Size (4 bytes, little endian) - just the data size for type 0x07
-      block.push(size & 0xFF);
-      block.push((size >> 8) & 0xFF);
-      block.push((size >> 16) & 0xFF);
-      block.push((size >> 24) & 0xFF);
+      // Size (4 bytes, little endian) - size of data + 2 bytes for address
+      var blockDataSize = size + 2;
+      blocks.push(blockDataSize & 0xFF);
+      blocks.push((blockDataSize >> 8) & 0xFF);
+      blocks.push((blockDataSize >> 16) & 0xFF);
+      blocks.push((blockDataSize >> 24) & 0xFF);
       
-      // For type 0x07, no address field - just data
-      // The address comes from $4012 register writes
+      // Start address (2 bytes, little endian)
+      blocks.push(realAddress & 0xFF);
+      blocks.push((realAddress >> 8) & 0xFF);
+      
+      console.log('  Block size:', blockDataSize, 'Address:', '0x' + realAddress.toString(16), 
+        'Data bytes:', size);
       
       // Data
       for (var j = region.start; j <= region.end; j++) {
-        block.push(this.dmcMemory[j]);
+        blocks.push(this.dmcMemory[j]);
       }
-      
-      blocks.push.apply(blocks, block);
     }
-    console.log('Created', regions.length, 'DMC data regions, total', blocks.length, 'bytes');
+    
+    console.log('Total data block size:', blocks.length, 'bytes');
     return new Uint8Array(blocks);
   },
   

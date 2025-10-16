@@ -81,6 +81,7 @@ VGMLogger.prototype = {
   
   logDmcRead: function(address, value) {
     if (!this.recording) return;
+    console.log('DMC Read:', address.toString(16), '=', value.toString(16));
     if (address >= 0x8000 && address <= 0xFFFF) {
       var offset = address - 0x8000;
       this.dmcMemory[offset] = value;
@@ -178,6 +179,7 @@ VGMLogger.prototype = {
   },
   
   buildDmcDataBlocks: function() {
+    console.log('DMC memory used:', this.dmcMemoryUsed.size, 'bytes');
     if (this.dmcMemoryUsed.size === 0) {
       return new Uint8Array(0);
     }
@@ -202,30 +204,31 @@ VGMLogger.prototype = {
     }
     regions.push({ start: start, end: end });
     
-    // Build data blocks
+    // Build data blocks using ROM dump format (0x80 range)
     var blocks = [];
     
     for (i = 0; i < regions.length; i++) {
       var region = regions[i];
       var size = region.end - region.start + 1;
-      var realAddress = region.start + 0x8000;  // Convert offset back to NES address
+      //var realAddress = region.start + 0x8000;
       
-      // Data block format: 0x67 0x66 tt ss ss ss ss (data)
+      // For NES APU, we can try using the generic ROM dump format
+      // Data block format: 0x67 0x66 tt ss ss ss ss (rom_size) (start_addr) (data)
       var block = [];
       block.push(0x67); // Data block command
       block.push(0x66); // Compatibility command
-      block.push(0xC2); // Type: NES APU RAM write
       
-      // Size (4 bytes, little endian) - size of data + 2 bytes for address
-      var blockDataSize = size + 2;
-      block.push(blockDataSize & 0xFF);
-      block.push((blockDataSize >> 8) & 0xFF);
-      block.push((blockDataSize >> 16) & 0xFF);
-      block.push((blockDataSize >> 24) & 0xFF);
+      // Try type 0x07 - NES APU DPCM data
+      block.push(0x07);
       
-      // Start address (2 bytes, little endian)
-      block.push(realAddress & 0xFF);
-      block.push((realAddress >> 8) & 0xFF);
+      // Size (4 bytes, little endian) - just the data size for type 0x07
+      block.push(size & 0xFF);
+      block.push((size >> 8) & 0xFF);
+      block.push((size >> 16) & 0xFF);
+      block.push((size >> 24) & 0xFF);
+      
+      // For type 0x07, no address field - just data
+      // The address comes from $4012 register writes
       
       // Data
       for (var j = region.start; j <= region.end; j++) {
@@ -234,7 +237,7 @@ VGMLogger.prototype = {
       
       blocks.push.apply(blocks, block);
     }
-    
+    console.log('Created', regions.length, 'DMC data regions, total', blocks.length, 'bytes');
     return new Uint8Array(blocks);
   },
   

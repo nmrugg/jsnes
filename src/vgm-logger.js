@@ -8,8 +8,8 @@ var VGMLogger = function(papu) {
   this.loopOffset = null;
   this.loopSamples = 0;
   
-  // DMC memory tracking
-  this.dmcMemory = new Uint8Array(0x4000); // 0xC000-0xFFFF mapped to 0x0000-0x3FFF
+  // DMC memory tracking - support full $8000-$FFFF range
+  this.dmcMemory = new Uint8Array(0x8000); // $8000-$FFFF mapped to 0x0000-0x7FFF
   this.dmcMemoryUsed = new Set();
   
   // Timing
@@ -27,7 +27,7 @@ VGMLogger.prototype = {
     this.totalSamples = 0;
     this.loopOffset = null;
     this.loopSamples = 0;
-    this.dmcMemory = new Uint8Array(0x4000);
+    this.dmcMemory = new Uint8Array(0x8000);
     this.dmcMemoryUsed = new Set();
     this.cycleAccumulator = 0;
     console.log('VGM recording started');
@@ -81,13 +81,8 @@ VGMLogger.prototype = {
   
   logDmcRead: function(address, value) {
     if (!this.recording) return;
-    var offset
-    if (address >= 0xC000 && address <= 0xFFFF) {
-      offset = address - 0xC000;
-      this.dmcMemory[offset] = value;
-      this.dmcMemoryUsed.add(offset);
-    } else if (address >= 0x8000 && address <= 0xBFFF) {
-      offset = address - 0x8000;
+    if (address >= 0x8000 && address <= 0xFFFF) {
+      var offset = address - 0x8000;
       this.dmcMemory[offset] = value;
       this.dmcMemoryUsed.add(offset);
     }
@@ -213,7 +208,7 @@ VGMLogger.prototype = {
     for (i = 0; i < regions.length; i++) {
       var region = regions[i];
       var size = region.end - region.start + 1;
-      var realAddress = region.start + 0xC000;
+      var realAddress = region.start + 0x8000;  // Convert offset back to NES address
       
       // Data block format: 0x67 0x66 tt ss ss ss ss (data)
       var block = [];
